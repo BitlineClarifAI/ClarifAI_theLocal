@@ -181,10 +181,13 @@ class VideoWindow(QWidget):
         self.engagements = []
         # Video/model setup
         self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
-        self.video_path = "../../Source Video/combined videos.mp4"
+        username = "admin"
+        password = "bitline_AI_2025"
+        ip = "192.168.1.64"
+        self.video_path = f"rtsp://{username}:{password}@{ip}:554/Streaming/Channels/101"
         self.face_model_path = '../../yolo_detection_model/yolov11s-face.pt'
         self.attention_model_path = '../../yolo_attention_model/attention_weights_16july2025.pt'
-        self.face_db_path = '../../AI_VID_face_db.pkl'
+        self.face_db_path = '../../AI_VID_face_db_real_kids.pkl'
         self.capture = None
         self.detector = None
         self.attention = None
@@ -344,15 +347,13 @@ class VideoWindow(QWidget):
                     attention_percent = round(100 * attentive_count / total, 2)
 
                     self.engagements.append({
-                        "timestamp": int(window_end.timestamp()),
+                        "timestamp": window_end.isoformat(),
                         "studentId": student_id,
-                        "studentName": group["name"].iloc[0],
                         "classId": CLASS_ID,
                         "courseId": COURSE_ID,
                         "timetableId": TIMETABLE_ID,
-                        "attentionPercentage": float(attention_percent),
-                        "understandingPercentage": float(attention_percent),
-                        "transcriptId": TRANSCRIPT_ID,
+                        "avgAttention": float(attention_percent),
+                        "avgUnderstanding": float(attention_percent),
                         "topicId": topic_counter
                     })
 
@@ -366,47 +367,47 @@ class VideoWindow(QWidget):
         # 5. Aggregate averages
         # -----------------------
         print("[STEP 5] Aggregating averages...")
-        if not self.engagements:
-            print("⚠ No engagements computed.")
-            self.avg_attention_per_topic = []
-            return
-
-        engagements_df = pd.DataFrame(self.engagements)
-
-        print("[STEP 5.1] Grouping by student & topic...")
-        avg_by_topic_student = (
-            engagements_df
-            .groupby(["studentId", "studentName", "topicId"], as_index=False)["attentionPercentage"]
-            .mean()
-            .rename(columns={"attentionPercentage": "avgAttentionPercentage"})
-        )
-
-        self.avg_attention_per_topic = avg_by_topic_student.to_dict(orient="records")
-        print(f"[AVG_ATTENTION] {self.avg_attention_per_topic}")
-
-        # -----------------------
-        # 6. Save results to Excel
-        # -----------------------
-        print("[STEP 6] Saving results to Excel...")
-        timestamp_str = time.strftime("%Y-%m-%d_%H-%M-%S")
-        filename = f"engagement_report_{timestamp_str}.xlsx"
-
-        try:
-            print("   Opening ExcelWriter...")
-            writer = pd.ExcelWriter(filename, engine="openpyxl")
-
-            print("   Writing Per Window Data...")
-            engagements_df.to_excel(writer, sheet_name="Per Window Data", index=False)
-
-            print("   Writing Average Per Topic...")
-            avg_by_topic_student.to_excel(writer, sheet_name="Average Per Topic", index=False)
-
-            print("   Closing writer...")
-            writer.close()
-
-            print(f"✅ Engagement report saved to {filename}")
-        except Exception as e:
-            print(f"❌ Error saving engagement report Excel: {e}")
+        # if not self.engagements:
+        #     print("⚠ No engagements computed.")
+        #     self.avg_attention_per_topic = []
+        #     return
+        #
+        # engagements_df = pd.DataFrame(self.engagements)
+        #
+        # print("[STEP 5.1] Grouping by student & topic...")
+        # avg_by_topic_student = (
+        #     engagements_df
+        #     .groupby(["studentId", "studentName", "topicId"], as_index=False)["attentionPercentage"]
+        #     .mean()
+        #     .rename(columns={"attentionPercentage": "avgAttentionPercentage"})
+        # )
+        #
+        # self.avg_attention_per_topic = avg_by_topic_student.to_dict(orient="records")
+        # print(f"[AVG_ATTENTION] {self.avg_attention_per_topic}")
+        #
+        # # -----------------------
+        # # 6. Save results to Excel
+        # # -----------------------
+        # print("[STEP 6] Saving results to Excel...")
+        # timestamp_str = time.strftime("%Y-%m-%d_%H-%M-%S")
+        # filename = f"engagement_report_{timestamp_str}.xlsx"
+        #
+        # try:
+        #     print("   Opening ExcelWriter...")
+        #     writer = pd.ExcelWriter(filename, engine="openpyxl")
+        #
+        #     print("   Writing Per Window Data...")
+        #     engagements_df.to_excel(writer, sheet_name="Per Window Data", index=False)
+        #
+        #     print("   Writing Average Per Topic...")
+        #     avg_by_topic_student.to_excel(writer, sheet_name="Average Per Topic", index=False)
+        #
+        #     print("   Closing writer...")
+        #     writer.close()
+        #
+        #     print(f"✅ Engagement report saved to {filename}")
+        # except Exception as e:
+        #     print(f"❌ Error saving engagement report Excel: {e}")
 
     def update_metrics_display(self):
         self.attention_bar.setValue(self.latest_attention)
@@ -457,9 +458,8 @@ class VideoWindow(QWidget):
                     "classId": class_id,
                     "courseId": course_id,
                     "timetableId": timetable_id,
-                    "attentionPercentage": float(attention_percent),
-                    "understandingPercentage": float(understanding_percent),
-                    "transcriptId": transcript_id,
+                    "avgAttention": float(attention_percent),
+                    "avgUnderstanding": float(understanding_percent),
                     "topicId": topic_id
                 }
 
@@ -507,12 +507,12 @@ class VideoWindow(QWidget):
             eng_copy = {k: v for k, v in eng.items() if k != "studentName"}
             clean_engagements.append(eng_copy)
 
-        url = f"http://localhost:3001/api/student-engagement/bulk/{class_id}"
+        url = f"http://localhost:3001/api/student-engagement-summary/bulk/{class_id}"
         headers = {
             'Content-Type': 'application/json',
             'Authorization': f'Bearer {token}'
         }
-        payload = {"engagements": clean_engagements}
+        payload = {"summaries": clean_engagements}
 
         try:
             response = requests.post(url, headers=headers, data=json.dumps(payload))
