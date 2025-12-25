@@ -3,7 +3,7 @@ from PyQt5.QtCore import QThread, pyqtSignal
 
 class VideoCaptureHandler:
     def __init__(self, video_path, output_path=None, frame_width=None, frame_height=None, fps=None):
-        self.cap = cv2.VideoCapture(video_path)
+        self.cap = cv2.VideoCapture(video_path, cv2.CAP_FFMPEG)
        # self.out = cv2.VideoWriter(output_path, cv2.VideoWriter_fourcc(*'mp4v'), fps, (frame_width, frame_height))
 
     def read(self):
